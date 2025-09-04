@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".StartGame"
+    android:background="@drawable/on_the_spring">
+
+    <fragment
+        android:id="@+id/left_persion_fragment"
+        android:name="cn.gcc.mygame.fragment.LeftPersion"
+        android:layout_marginTop="10dp"
+        android:layout_marginLeft="10dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        tools:layout="@layout/left_persion"
+        />
+    <ImageView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@+id/left_persion_fragment"
+        android:layout_marginLeft="30dp"
+        android:src="@drawable/level_vs" />
+
+    <Button
+        android:id="@+id/btn_start"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:onClick="StartGame"
+        android:layout_centerHorizontal="true"
+        android:layout_marginTop="300dp"
+        android:background="@drawable/start_game_btn"
+        android:padding="10dp"
+        android:text="开始游戏"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+</RelativeLayout>
