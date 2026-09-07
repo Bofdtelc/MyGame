@@ -35,4 +35,11 @@
         android:text="@string/action_start_game"
         android:textSize="20sp"
         android:textStyle="bold" />
+    <Button
+        android:id="@+id/btn_spine_preview"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentEnd="true"
+        android:layout_margin="16dp"
+        android:text="@string/spine_preview" />
 </RelativeLayout>

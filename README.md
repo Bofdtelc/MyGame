@@ -62,7 +62,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 `extractGdxNatives` 任务在 `preBuild` 前将 libGDX native 库提取到 `app/build/generated/gdxJniLibs`，由 Android 构建系统打包到 APK，覆盖 `armeabi-v7a`、`arm64-v8a`、`x86` 和 `x86_64`。生成文件不需要提交。
 
-当前仅接入依赖，尚未创建 libGDX 渲染页面或加载 Spine 动画，现有游戏仍使用 Canvas 绘制。
+游戏大厅右上角提供“女巫动画预览”入口。`games/SpinePreviewActivity.java` 承载 libGDX 视图与返回、切换动作按钮，`games/WitchPreview.java` 加载图集和骨骼，循环播放并按初始姿态边界适配画面。动画名称直接读取资源。现有塔防游戏仍使用 Canvas，预览中的女巫尚未接入战斗。
+
+可运行 `bash gradlew :app:testDebugUnitTest --tests cn.gcc.mygame.games.SpineAssetsTest` 检查骨骼解析、图集引用和所有动作的骨骼更新；该测试不创建 GL 上下文，不验证实际画面。
 
 ## 页面与使用流程
 
@@ -141,7 +143,7 @@ MyGame/
 | [Tower.java](app/src/main/java/cn/gcc/mygame/games/domain/Tower.java) | 炮塔射程判断 |
 | [Bullet.java](app/src/main/java/cn/gcc/mygame/games/domain/Bullet.java) | 子弹朝目标位置移动及到达判断 |
 
-当前是单 `app` 模块，页面中直接执行数据操作，没有独立 Repository / ViewModel 层。游戏状态与绘制主要集中在 `GameUI`。`Map.java` 仅初始化地形数组，尚未接入游戏；实际地图定义在 `GameUI.mapData`。`assets/nvwu*` 资源也未被当前 Java 代码加载。
+当前是单 `app` 模块，页面中直接执行数据操作，没有独立 Repository / ViewModel 层。游戏状态与绘制主要集中在 `GameUI`。`Map.java` 仅初始化地形数组，尚未接入游戏；实际地图定义在 `GameUI.mapData`。`assets/nvwu*` 资源由独立的女巫动画预览页加载。
 
 ## 游戏逻辑
 
@@ -189,7 +191,7 @@ bash gradlew :app:testDebugUnitTest
 bash gradlew :app:connectedDebugAndroidTest
 ```
 
-当前自动化测试只有两个模板用例：`2 + 2 = 4` 和应用包名检查，尚未覆盖登录注册、数据库操作、游戏规则或生命周期。
+当前自动化测试包含两个模板用例（`2 + 2 = 4`、应用包名检查）和 Spine 资源解析测试，尚未覆盖登录注册、数据库操作、游戏规则或生命周期。
 
 2026-09-07 已在 JDK 11 下完成 `:app:assembleDebug` 构建验证。构建成功仅代表编译与打包通过，不代表已完成设备上的功能回归。
 

@@ -10,6 +10,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MyGame">
         <activity
+            android:name=".games.SpinePreviewActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout" />
+        <activity
             android:name=".games.GameRunning"
             android:exported="true"
             android:screenOrientation="landscape" >

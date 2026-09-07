@@ -26,6 +26,8 @@ public class StartGame extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_start_game);
         init();
+        findViewById(R.id.btn_spine_preview).setOnClickListener(v ->
+                startActivity(new Intent(this, cn.gcc.mygame.games.SpinePreviewActivity.class)));
 //        头像点击事件
         iv_picture.setOnClickListener(new View.OnClickListener() {
             @Override
