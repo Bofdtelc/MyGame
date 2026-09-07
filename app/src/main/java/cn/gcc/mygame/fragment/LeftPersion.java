@@ -20,7 +20,7 @@ public class LeftPersion extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.left_persion,container,false);
+        View view = inflater.inflate(R.layout.left_personal, container, false);
         return view;
     }
 

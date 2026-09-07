@@ -11,7 +11,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -21,7 +20,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.FragmentManager;
-import androidx.fragment.app.FragmentTransaction;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -31,20 +29,26 @@ import java.util.List;
 import cn.gcc.mygame.SQlite.MySQLiteHelper;
 import cn.gcc.mygame.adapter.SpinnerAdapter;
 import cn.gcc.mygame.fragment.LeftPersion;
+
 //用户信息界面
 public class PersionInfo extends AppCompatActivity {
-    private List<String> datas=new ArrayList<>();
-    private Spinner spinner;private SpinnerAdapter adapter;
+    private List<String> datas = new ArrayList<>();
+    private Spinner spinner;
+    private SpinnerAdapter adapter;
     private Intent intent;
-    private EditText ed_user;private TextView tv_user,tv_grade,tv_money;private ImageView iv_back;
+    private EditText ed_user;
+    private TextView tv_user, tv_grade, tv_money;
+    private ImageView iv_back;
     private ProgressBar pb_experience;
-    private String sex,account,name;
-    private Integer money;private double grade;
+    private String sex, account, name;
+    private Integer money;
+    private double grade;
     MySQLiteHelper mySQLiteHelper;
     private RecyclerView mRecycleView;
     private HomeAdapter mAdapter;
-    private int[] grades,likes;
-    private String[] usernames,accounts;
+    private int[] grades, likes;
+    private String[] usernames, accounts;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -66,6 +70,7 @@ public class PersionInfo extends AppCompatActivity {
             public void onItemSelected(AdapterView<?> adapterView, View view, int i, long l) {
                 sex = datas.get(i);
             }
+
             @Override
             public void onNothingSelected(AdapterView<?> adapterView) {
 
@@ -77,15 +82,16 @@ public class PersionInfo extends AppCompatActivity {
             public void onClick(View view) {
 //                数据库修改数据
                 String get_name = ed_user.getText().toString();
-                if (get_name!=null && !get_name.isEmpty()){
-                    name=get_name;
+                if (get_name != null && !get_name.isEmpty()) {
+                    name = get_name;
                 }
                 udpdate();
                 finish();
             }
         });
     }
-    private void initView(){
+
+    private void initView() {
 //        动态加载fragment
 //        LeftPersion leftPersion = new LeftPersion();
 //        FragmentManager fm = getSupportFragmentManager();
@@ -102,7 +108,7 @@ public class PersionInfo extends AppCompatActivity {
         tv_user = leftFragment.getView().findViewById(R.id.tv_use_p);
         tv_user.setVisibility(View.GONE);
 
-        mySQLiteHelper=new MySQLiteHelper(this);
+        mySQLiteHelper = new MySQLiteHelper(this);
 
         intent = getIntent();
         account = intent.getStringExtra("username");
@@ -112,13 +118,14 @@ public class PersionInfo extends AppCompatActivity {
         datas.add("女");
 
         spinner = findViewById(R.id.sp_sex_cho);
-        adapter = new SpinnerAdapter(this,datas);
+        adapter = new SpinnerAdapter(this, datas);
         spinner.setAdapter(adapter);
     }
-//    查询数据库
-    private void SQLiteSearch(){
-        Cursor cursor=mySQLiteHelper.searcha(account);
-        if(cursor != null && cursor.getCount()!=0){
+
+    //    查询数据库
+    private void SQLiteSearch() {
+        Cursor cursor = mySQLiteHelper.searcha(account);
+        if (cursor != null && cursor.getCount() != 0) {
             cursor.moveToFirst();
             sex = cursor.getString(cursor.getColumnIndexOrThrow("sex"));
             name = cursor.getString(cursor.getColumnIndexOrThrow("name"));
@@ -127,19 +134,20 @@ public class PersionInfo extends AppCompatActivity {
         }
         cursor.close();
     }
-    private void searchALL(){
+
+    private void searchALL() {
         SQLiteDatabase db = mySQLiteHelper.getReadableDatabase();
-        Cursor cursor = db.rawQuery("select * from user ORDER BY likes DESC",null);
-        if(cursor != null && cursor.getCount()!=0){
+        Cursor cursor = db.rawQuery("select * from user ORDER BY likes DESC", null);
+        if (cursor != null && cursor.getCount() != 0) {
             int i = 0;
-            accounts=new String[cursor.getCount()];
+            accounts = new String[cursor.getCount()];
             usernames = new String[cursor.getCount()];
             grades = new int[cursor.getCount()];
             likes = new int[cursor.getCount()];
-            while (cursor.moveToNext()){
+            while (cursor.moveToNext()) {
                 accounts[i] = cursor.getString(cursor.getColumnIndexOrThrow("account"));
                 usernames[i] = cursor.getString(cursor.getColumnIndexOrThrow("name"));
-                grades[i] =(int) cursor.getDouble(cursor.getColumnIndexOrThrow("grade"));
+                grades[i] = (int) cursor.getDouble(cursor.getColumnIndexOrThrow("grade"));
                 likes[i] = cursor.getInt(cursor.getColumnIndexOrThrow("likes"));
                 i++;
             }
@@ -147,17 +155,19 @@ public class PersionInfo extends AppCompatActivity {
         cursor.close();
         db.close();
     }
-    private int udpdate(){
+
+    private int udpdate() {
         SQLiteDatabase db = mySQLiteHelper.getWritableDatabase();
         ContentValues values = new ContentValues();
-        values.put("sex",sex);
-        values.put("name",name);
-        int i = db.update("user",values,"account=?",new String[]{account});
-        Log.i("PersionInfo", "插入成功"+i);
+        values.put("sex", sex);
+        values.put("name", name);
+        int i = db.update("user", values, "account=?", new String[]{account});
+        Log.i("PersionInfo", "插入成功" + i);
         db.close();
         return i;
     }
-    private void setDatas(){
+
+    private void setDatas() {
 //        设置性别栏的值
         int position = adapter.getPosition(sex);
         spinner.setSelection(position);
@@ -168,27 +178,27 @@ public class PersionInfo extends AppCompatActivity {
 //        金币
         tv_money.setText(String.valueOf(money));
 //        等级以及经验值
-        if (grade>0&&grade<1000){
+        if (grade > 0 && grade < 1000) {
 //            从数据库获取Double型，拆分小数，整数部分
             tv_grade.setText(String.valueOf((int) grade));
-            pb_experience.setProgress((int) ((grade % 1)*100) );
-        }else if (grade >= 1000){
+            pb_experience.setProgress((int) ((grade % 1) * 100));
+        } else if (grade >= 1000) {
             pb_experience.setProgress(100);
             tv_grade.setText("999");
-        }else {
+        } else {
             tv_grade.setText("0");
             pb_experience.setProgress(0);
         }
     }
 
-    class HomeAdapter extends RecyclerView.Adapter<HomeAdapter.MyViewHolder>{
+    class HomeAdapter extends RecyclerView.Adapter<HomeAdapter.MyViewHolder> {
 
         @NonNull
         @Override
         public MyViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             MyViewHolder holder = new MyViewHolder(LayoutInflater
                     .from(PersionInfo.this)
-                    .inflate(R.layout.recycle_likes,parent,false));
+                    .inflate(R.layout.recycle_likes, parent, false));
             return holder;
         }
 
@@ -196,20 +206,22 @@ public class PersionInfo extends AppCompatActivity {
         public void onBindViewHolder(@NonNull MyViewHolder holder, int position) {
             holder.tv_user.setText(usernames[position]);
             holder.tv_account.setText(accounts[position]);
-            holder.tv_grade.setText(grades[position]+"");
-            holder.tv_likes.setText(likes[position]+"");
+            holder.tv_grade.setText(grades[position] + "");
+            holder.tv_likes.setText(likes[position] + "");
             holder.iv_heart.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
                 }
             });
         }
+
         @Override
         public int getItemCount() {
             return grades.length;
         }
-        class MyViewHolder extends RecyclerView.ViewHolder{
-            TextView tv_user,tv_account,tv_grade,tv_likes;
+
+        class MyViewHolder extends RecyclerView.ViewHolder {
+            TextView tv_user, tv_account, tv_grade, tv_likes;
             ImageView iv_heart;
 
             @SuppressLint("WrongViewCast")

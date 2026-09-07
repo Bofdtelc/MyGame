@@ -1,73 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:padding="10dp"
-    android:background="@drawable/biaodanx"
     android:layout_width="match_parent"
-    android:layout_height="200dp">
+    android:layout_height="200dp"
+    android:background="@drawable/biaodanx"
+    android:padding="10dp">
 
     <ImageView
         android:id="@+id/imageView"
-        android:layout_weight="2"
         android:layout_width="0dp"
         android:layout_height="match_parent"
+        android:layout_weight="2"
         app:srcCompat="@drawable/king_ghost" />
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:layout_weight="3">
+        android:layout_weight="3"
+        android:orientation="vertical">
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
             <TextView
+                style="@style/ListInfoText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/ListInfoText"
-                android:text="用户名：" />
+                android:text="@string/label_username" />
+
             <TextView
                 android:id="@+id/tv_user"
                 style="@style/RecycleText"
-                android:text="16165165461313515" />
+                android:text="@string/placeholder_user_value" />
         </LinearLayout>
+
         <LinearLayout
-            android:layout_below="@+id/la1"
             android:layout_width="wrap_content"
             android:layout_height="0dp"
+            android:layout_below="@+id/la1"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
             <TextView
+                style="@style/ListInfoText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/ListInfoText"
-                android:text="账号：" />
+                android:text="@string/label_account" />
+
             <TextView
                 android:id="@+id/tv_account"
                 style="@style/RecycleText"
-                android:text="16165165461313515" />
+                android:text="@string/placeholder_user_value" />
         </LinearLayout>
+
         <LinearLayout
-            android:layout_below="@+id/la2"
             android:layout_width="wrap_content"
             android:layout_height="0dp"
+            android:layout_below="@+id/la2"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
             <TextView
+                style="@style/ListInfoText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/ListInfoText"
-                android:text="等级：" />
+                android:text="@string/level" />
+
             <TextView
                 android:id="@+id/tv_grade"
                 style="@style/RecycleText"
-                android:text="16165165461313515" />
+                android:text="@string/placeholder_user_value" />
         </LinearLayout>
     </LinearLayout>
+
     <RelativeLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
@@ -77,22 +88,26 @@
             android:id="@+id/heart"
             android:layout_width="137dp"
             android:layout_height="66dp"
+            android:contentDescription="@string/action_like"
             android:layout_centerVertical="true"
-            android:src="@drawable/redheart"></ImageView>
+            android:src="@drawable/red_heart" />
+
         <LinearLayout
-            android:layout_below="@+id/heart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-           android:layout_centerHorizontal="true">
+            android:layout_below="@+id/heart"
+            android:layout_centerHorizontal="true">
+
             <TextView
+                style="@style/ListInfoText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                style="@style/ListInfoText"
-                android:text="点赞数："/>
+                android:text="@string/label_likes" />
+
             <TextView
                 android:id="@+id/tv_likes"
                 style="@style/RecycleText"
-                android:text="9999999"/>
+                android:text="@string/placeholder_likes" />
         </LinearLayout>
 
     </RelativeLayout>

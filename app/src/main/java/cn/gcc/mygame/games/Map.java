@@ -1,7 +1,5 @@
 package cn.gcc.mygame.games;
 
-import android.graphics.Canvas;
-
 public class Map {
     private int[][] terrainTypes;// 假设地形类型用整数表示
     // 其他属性，如塔的位置、敌人路径等

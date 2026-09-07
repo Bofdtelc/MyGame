@@ -18,10 +18,11 @@ import android.widget.Toast;
 import cn.gcc.mygame.SQlite.MySQLiteHelper;
 
 public class Register extends AppCompatActivity {
-    private EditText et_username,et_password;
+    private EditText et_username, et_password;
     private Button btn_register;
     private MySQLiteHelper dbHelper;
     private Toolbar toolbar_register;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -43,30 +44,34 @@ public class Register extends AppCompatActivity {
                 String username = et_username.getText().toString();
                 String password = et_password.getText().toString();
 
-                if (username.isEmpty()){
+                if (username.isEmpty()) {
                     Toast.makeText(Register.this, "账号不能为空", Toast.LENGTH_SHORT).show();
-                }else if (password.isEmpty()){
+                } else if (password.isEmpty()) {
                     Toast.makeText(Register.this, "密码不能为空", Toast.LENGTH_SHORT).show();
-                }else {
-                    new RegisterTask(username,password).execute();
+                } else {
+                    new RegisterTask(username, password).execute();
                 }
             }
         });
     }
-    private void initView(){
+
+    private void initView() {
         et_username = findViewById(R.id.re_et_account);
         et_password = findViewById(R.id.re_et_password);
         btn_register = findViewById(R.id.btn_register);
         toolbar_register = findViewById(R.id.toolbar_register);
         dbHelper = new MySQLiteHelper(Register.this);
     }
-    private class RegisterTask extends AsyncTask<Void,Void,Boolean> {
+
+    private class RegisterTask extends AsyncTask<Void, Void, Boolean> {
         private String username;
         private String password;
+
         public RegisterTask(String username, String password) {
             this.username = username;
             this.password = password;
         }
+
         @Override
         protected Boolean doInBackground(Void... voids) {
             try {
@@ -78,8 +83,8 @@ public class Register extends AppCompatActivity {
                     insertUser(username, password);
                     return true;
                 }
-            }catch (Exception e){
-                Log.e("Register","注册异常",e);
+            } catch (Exception e) {
+                Log.e("Register", "注册异常", e);
             }
             return false;
         }
@@ -97,25 +102,28 @@ public class Register extends AppCompatActivity {
             }
         }
     }
+
     // 判断用户名是否已存在的方法（异步）
     private boolean usernameExists(String username) {
         try (Cursor cursor = dbHelper.searcha(username)) {
             return cursor.getCount() > 0;
         }
     }
+
     // 插入用户信息到数据库的方法（异步）
-    private void insertUser(String username, String password){
+    private void insertUser(String username, String password) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         try {
             ContentValues values = new ContentValues();
             values.put("account", username);
             values.put("password", password);
-            long id= db.insert("user", null, values);
-            Log.i("Register", "已注册到第 "+id+" 个");
+            long id = db.insert("user", null, values);
+            Log.i("Register", "已注册到第 " + id + " 个");
         } finally {
             db.close();
         }
     }
+
     // 使用SHA-256算法加密密码
 //    private String encryptPassword(String password) throws NoSuchAlgorithmException {
 //        MessageDigest md = MessageDigest.getInstance("SHA-256");

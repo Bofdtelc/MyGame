@@ -1,16 +1,16 @@
 package cn.gcc.mygame.games.domain;
 
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Point;
-import android.telecom.StatusHints;
 
 public class Bullet extends Sprite {
     private Point enemy_position;
     private float speed = 4; // 子弹的速度，可根据需要调整   0.01秒
+
     /**
      * 构造函数，初始化子弹的位置和目标敌人位置。
-     * @param bitmap 子弹的位图图像
+     *
+     * @param bitmap        子弹的位图图像
      * @param startPosition 子弹的初始位置
      * @param enemyPosition 敌人的位置，用于计算移动方向
      */
@@ -22,6 +22,7 @@ public class Bullet extends Sprite {
     public Point getEnemy_position() {
         return enemy_position;
     }
+
     public void setEnemy_position(Point enemy_position) {
         this.enemy_position = enemy_position;
     }
@@ -42,9 +43,9 @@ public class Bullet extends Sprite {
         float moveX = speed / distance * dx;
         float moveY = dy / distance * speed;
 
-        if (Math.abs(moveX)>= Math.abs(dx)  && Math.abs(moveY) >= Math.abs(dy)){
+        if (Math.abs(moveX) >= Math.abs(dx) && Math.abs(moveY) >= Math.abs(dy)) {
             setPosition(enemy_position);
-        }else {
+        } else {
             Point newPosition = new Point((int) (getPosition().x + moveX), (int) (getPosition().y + moveY));
             // 根据速度和方向更新位置
             setPosition(newPosition);

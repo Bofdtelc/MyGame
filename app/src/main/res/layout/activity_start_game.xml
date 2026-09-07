@@ -3,35 +3,36 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".StartGame"
-    android:background="@drawable/on_the_spring">
+    android:background="@drawable/on_the_spring"
+    tools:context=".StartGame">
 
     <fragment
-        android:id="@+id/left_persion_fragment"
+        android:id="@+id/left_personal_fragment"
         android:name="cn.gcc.mygame.fragment.LeftPersion"
-        android:layout_marginTop="10dp"
-        android:layout_marginLeft="10dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        tools:layout="@layout/left_persion"
-        />
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="10dp"
+        tools:layout="@layout/left_personal" />
+
     <ImageView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/left_persion_fragment"
-        android:layout_marginLeft="30dp"
+        android:layout_below="@+id/left_personal_fragment"
+        android:layout_marginStart="30dp"
+        android:contentDescription="@string/versus_icon"
         android:src="@drawable/level_vs" />
 
     <Button
         android:id="@+id/btn_start"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:onClick="StartGame"
         android:layout_centerHorizontal="true"
         android:layout_marginTop="300dp"
         android:background="@drawable/start_game_btn"
+        android:onClick="StartGame"
         android:padding="10dp"
-        android:text="开始游戏"
+        android:text="@string/action_start_game"
         android:textSize="20sp"
         android:textStyle="bold" />
 </RelativeLayout>

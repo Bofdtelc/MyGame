@@ -2,4 +2,27 @@
     <string name="app_name">MyGame</string>
     <string name="level">等级：</string>
     <string name="sex">性别：</string>
+
+    <string name="action_start_game">开始游戏</string>
+    <string name="action_back">返回</string>
+    <string name="placeholder_level" translatable="false">999</string>
+    <string name="label_money">金币：</string>
+    <string name="placeholder_money" translatable="false">999999</string>
+    <string name="action_login">登录</string>
+    <string name="hint_login_account">请输入注册账号</string>
+    <string name="hint_password">请输入密码</string>
+    <string name="action_go_register">没有账号，点我注册</string>
+    <string name="action_register">注册</string>
+    <string name="hint_register_account">请输入需要注册的账号</string>
+    <string name="game_title">无尽塔防</string>
+    <string name="sex_private">保密</string>
+    <string name="label_username">用户名：</string>
+    <string name="placeholder_user_value" translatable="false">16165165461313515</string>
+    <string name="label_account">账号：</string>
+    <string name="label_likes">点赞数：</string>
+    <string name="placeholder_likes" translatable="false">9999999</string>
+    <string name="action_like">点赞</string>
+    <string name="user_avatar">用户头像</string>
+    <string name="action_view_profile">查看个人资料</string>
+    <string name="versus_icon">对战标志</string>
 </resources>

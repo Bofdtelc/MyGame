@@ -3,12 +3,13 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal">
+
     <TextView
         android:id="@+id/spinner_item_text"
-        android:gravity="center_horizontal"
-        android:text="保密"
-        android:textSize="30sp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#8BC34A" />
+        android:gravity="center_horizontal"
+        android:text="@string/sex_private"
+        android:textColor="#8BC34A"
+        android:textSize="30sp" />
 </LinearLayout>

@@ -3,19 +3,23 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:orientation="horizontal">
+
     <ImageView
         android:id="@+id/iv_picture"
+        android:contentDescription="@string/user_avatar"
         android:layout_width="130dp"
         android:layout_height="130dp"
         android:src="@drawable/king_ghost" />
+
     <TextView
         android:id="@+id/tv_use_p"
-        android:layout_gravity="center_vertical"
-        style="@style/PersionInfoText"/>
-    <EditText
-        android:id="@+id/et_use_p"
-        android:textColorHint="#69DC6D"
-        android:inputType="text"
         style="@style/PersionInfoText"
         android:layout_gravity="center_vertical" />
+
+    <EditText
+        android:id="@+id/et_use_p"
+        style="@style/PersionInfoText"
+        android:layout_gravity="center_vertical"
+        android:inputType="text"
+        android:textColorHint="#69DC6D" />
 </LinearLayout>

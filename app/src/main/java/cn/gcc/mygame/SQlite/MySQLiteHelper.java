@@ -30,10 +30,12 @@ public class MySQLiteHelper extends SQLiteOpenHelper {
                 "VALUES ('451237753', '4453824', '女', '张三', 21, 6.24, 60)";
         db.execSQL(INSERT_DATA2);
     }
+
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         // 更新表结构或处理版本升级逻辑
     }
+
     public Cursor searcha(String account) {
         // 准备SQL查询语句，根据account字段查询user表
         String query = "SELECT * FROM user WHERE account = ?";
