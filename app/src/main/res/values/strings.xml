@@ -30,4 +30,8 @@
     <string name="spine_current_animation">当前动作：%1$s</string>
     <string name="spine_next_animation">下一个动作</string>
     <string name="spine_load_error">动画加载失败，请返回后重试。</string>
+    <string name="game_time_value">游戏时间：%1$d</string>
+    <string name="game_enemies_value">剩余敌人：%1$d</string>
+    <string name="game_money_value">获得金币：%1$d</string>
+    <string name="game_exp_value">获得经验：%1$d</string>
 </resources>

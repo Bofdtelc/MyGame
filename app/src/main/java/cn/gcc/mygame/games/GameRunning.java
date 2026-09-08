@@ -53,6 +53,7 @@ public class GameRunning extends AppCompatActivity implements GameUI.OnGameOverL
             @Override
             public void onClick(View view) {
                 Intent intent = new Intent(GameRunning.this, StartGame.class);
+                gameUI.setRunning(false);
                 int money = gameUI.money;
                 double exp = gameUI.exp;
                 updateMoneyAndExp(money, exp);
@@ -129,9 +130,4 @@ public class GameRunning extends AppCompatActivity implements GameUI.OnGameOverL
         cursor.close();
     }
 
-    @Override       //响应触摸事件
-    public boolean onTouchEvent(MotionEvent event) {
-        gameUI.handleTouch(event);
-        return true;
-    }
 }

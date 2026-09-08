@@ -1,6 +1,5 @@
 package cn.gcc.mygame.games;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -8,9 +7,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Point;
-import android.graphics.Rect;
-import android.util.Log;
 import android.view.MotionEvent;
+import android.os.SystemClock;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
@@ -18,6 +16,9 @@ import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Iterator;
+import java.util.IdentityHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
 
 import cn.gcc.mygame.R;
 import cn.gcc.mygame.games.domain.Bullet;
@@ -27,18 +28,60 @@ import cn.gcc.mygame.games.domain.Tower;
 public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
     private SurfaceHolder surfaceHolder;
     private SurfaceView surfaceView;
-    private boolean isRunning = true;
+    private volatile boolean isRunning;
+    private volatile boolean gameOver;
+    private boolean resumed;
+    private boolean surfaceReady;
+    private RenderThread renderThread;
+    private final ArrayBlockingQueue<Point> touches = new ArrayBlockingQueue<>(32);
+    private final Paint terrainPaint = new Paint();
+    private final Paint hudPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bloodPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final IdentityHashMap<Bullet, Enemy> bulletTargets = new IdentityHashMap<>();
+    private final int[] hudValues = {-1, -1, -1, -1};
+    private final String[] hudLabels = new String[4];
+    private static final int[] HUD_RESOURCES = {R.string.game_time_value,
+            R.string.game_enemies_value, R.string.game_money_value, R.string.game_exp_value};
+    private Bitmap enemyBitmap, leftBitmap, rightBitmap, middleBitmap, bulletBitmap;
 
+    // 由 Activity 和 Surface 回调在 UI 线程上调用。
     public void setRunning(boolean running) {
-        isRunning = running;
+        resumed = running;
+        if (running) startRendering();
+        else stopRendering();
     }
 
-    public int money = 0;
-    public double exp = 0.00;
+    private void startRendering() {
+        if (!resumed || !surfaceReady || TILE_SIZE <= 0 || gameOver || renderThread != null) return;
+        isRunning = true;
+        renderThread = new RenderThread();
+        renderThread.start();
+    }
+
+    private void stopRendering() {
+        isRunning = false;
+        if (renderThread != null) {
+            renderThread.interrupt();
+            boolean interrupted = false;
+            while (renderThread.isAlive()) {
+                try {
+                    renderThread.join();
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+            }
+            renderThread = null;
+            if (interrupted) Thread.currentThread().interrupt();
+        }
+        touches.clear();
+    }
+
+    public volatile int money = 0;
+    public volatile double exp = 0.00;
     //敌人移动是否改方向
     private int TILE_SIZE = 0;//每块地的大小
     private int game_time = 0;
-    private String paota;
     private Point start_point = null, end_point = null, onclicked_point = null;
     private List<Enemy> enemies = new ArrayList<>();
     private List<Tower> towers = new ArrayList<>();
@@ -60,184 +103,152 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
                 {1, 3, 2, 1, 1, 1, 1, 2, 2, 2, 2, 1},
                 {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
         };
-        // 设置默认的绘图参数
-        setWillNotDraw(false);
+        hudPaint.setColor(Color.BLACK);
+        hudPaint.setTextSize(50);
+        bloodPaint.setColor(Color.BLACK);
+        bloodPaint.setTextSize(40);
+        selectionPaint.setColor(Color.GRAY);
+        selectionPaint.setStyle(Paint.Style.STROKE);
+        surfaceView.setOnTouchListener((view, event) -> {
+            handleTouch(event);
+            return true;
+        });
     }
 
     @Override
-    public void surfaceCreated(@NonNull SurfaceHolder surfaceHolder) {
-        RenderThread renderThread = new RenderThread();
-        renderThread.start();
-
+    public void surfaceCreated(@NonNull SurfaceHolder holder) {
+        surfaceReady = true;
     }
 
     @Override
-    public void surfaceChanged(@NonNull SurfaceHolder surfaceHolder, int format, int width, int height) {
+    public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
+        stopRendering();
+        int newSize = Math.min(width / mapData[0].length, height / mapData.length);
+        if (newSize <= 0) return;
+        // Retain the simulation coordinate system when the Surface is recreated.
+        if (TILE_SIZE == 0) {
+            TILE_SIZE = newSize;
+            findStartAndEndPoint();
+            selectionPaint.setStrokeWidth((float) TILE_SIZE / 10);
+        }
+        startRendering();
     }
 
     @Override
-    public void surfaceDestroyed(@NonNull SurfaceHolder surfaceHolder) {
-        isRunning = false;
+    public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
+        surfaceReady = false;
+        stopRendering();
+    }
+
+    private void loadBitmaps() {
+        if (enemyBitmap != null) return;
+        enemyBitmap = picture(BitmapFactory.decodeResource(getResources(), R.drawable.king_ghost));
+        leftBitmap = picture(BitmapFactory.decodeResource(getResources(), R.drawable.tower1));
+        rightBitmap = picture(BitmapFactory.decodeResource(getResources(), R.drawable.tower2));
+        middleBitmap = picture(BitmapFactory.decodeResource(getResources(), R.drawable.tower3));
+        bulletBitmap = picture(BitmapFactory.decodeResource(getResources(), R.drawable.shatang));
     }
 
     private class RenderThread extends Thread {
+        RenderThread() { super("TowerDefenseRenderer"); }
+
         @Override
         public void run() {
-            TILE_SIZE = surfaceView.getWidth() / 12;//获取地块px大小
-//            遍历寻找起点与终点
-            findStartAndEndPoint();
-//            地图的起点与终点不为空
-            if (start_point == null || end_point == null) {
-                return;
-            }
-            //获取图片压缩
-            Bitmap e_bitmap = BitmapFactory.decodeResource(getResources(),//获取enemy图片
-                    R.drawable.king_ghost);
-            Bitmap tl_bitmap = BitmapFactory.decodeResource(getResources(),//获取tower图片
-                    R.drawable.tower1);
-            Bitmap tr_bitmap = BitmapFactory.decodeResource(getResources(),//获取tower图片
-                    R.drawable.tower2);
-            Bitmap tm_bitmap = BitmapFactory.decodeResource(getResources(),//获取tower图片
-                    R.drawable.tower3);
-            Bitmap bullet_bitmap = BitmapFactory.decodeResource(getResources(),//获取tower图片
-                    R.drawable.shatang);
-            e_bitmap = picture(e_bitmap);//图片压缩
-            tl_bitmap = picture(tl_bitmap);
-            tr_bitmap = picture(tr_bitmap);
-            tm_bitmap = picture(tm_bitmap);
-            bullet_bitmap = picture(bullet_bitmap);
-            /*游戏开始运行,3秒后开始*/
-//            Canvas canvas1 = surfaceHolder.lockCanvas();
-//            try {
-//                drawMap(canvas1);
-//                surfaceHolder.unlockCanvasAndPost(canvas1);
-//                Thread.sleep(3000);
-//            } catch (InterruptedException e) {
-//                Thread.currentThread().interrupt(); // 重新设置中断状态
-//                Log.i("gameui", "run:3秒等待时间运行中断 ");// Log记录或处理异常
-//            } finally {
-//                if (canvas1 != null) {
-//                    canvas1.save();
-//                    canvas1.restore();
-//                }
-//            }
-            Canvas canvas = null;
-            while (isRunning) {
-                try {
-                    canvas = surfaceHolder.lockCanvas();
-                    drawMap(canvas);
-                    if (game_time % 400 == 0) { //从起点开始新增加一个enemy
-                        Point point = new Point(start_point);
-                        Enemy enemy = new Enemy(e_bitmap, point);
-                        enemy.setBlood(enemy.getBlood() * (game_time / 400 + 1));
-                        enemies.add(enemy);
-                    }
-                    if (onclicked_point != null) {
-                        Paint paint = new Paint();
-                        paint.setColor(Color.GRAY);
-                        paint.setStyle(Paint.Style.STROKE);//描边
-                        paint.setStrokeWidth(TILE_SIZE / 10);// 如果是描边，可以设置描边的宽度
-                        paint.setAntiAlias(true); // 设置抗锯齿，让圆形边缘更平滑
-                        canvas.drawCircle(onclicked_point.x, onclicked_point.y, TILE_SIZE / 2, paint);
-
-                        Point midpoint = new Point(onclicked_point.x, onclicked_point.y - TILE_SIZE);
-                        Point leftpoint = new Point(onclicked_point.x - TILE_SIZE, onclicked_point.y - TILE_SIZE);
-                        Point rightpoint = new Point(onclicked_point.x + TILE_SIZE, onclicked_point.y - TILE_SIZE);
-
-                        Tower tower3 = new Tower(tm_bitmap, midpoint);
-                        tower3.drawSelf(canvas);
-                        Tower tower2 = new Tower(tl_bitmap, leftpoint);
-                        tower2.drawSelf(canvas);
-                        Tower tower1 = new Tower(tr_bitmap, rightpoint);
-                        tower1.drawSelf(canvas);
-                    }
-                    if (paota != null) {
-                        if (paota.equals("left")) {
-                            towers.add(new Tower(tl_bitmap, onclicked_point));
-                        }
-                        if (paota.equals("right")) {
-                            towers.add(new Tower(tr_bitmap, onclicked_point));
-                        }
-                        if (paota.equals("middle")) {
-                            towers.add(new Tower(tm_bitmap, onclicked_point));
-                        }
-                        paota = null;
-                        onclicked_point = null;
-                    }
-                    for (Enemy enemy : enemies) { // 遍历敌人列表
-                        if (enemy.getBlood() <= 0) {
-                            enemies.remove(enemy);
-                            money += 10;
-                            exp += 1.2 * (game_time / 400 + 1);
-                            break;
-                        }
-                        Point enemy_position = enemy.getPosition();             //获取移动前的位置
-                        enemy.setPosition(drawEnemy(canvas, enemy.getPosition(), enemy));     //敌人移动
-                        if (bullets.size() != 0) {
-                            for (Bullet bullet : bullets) {                        //遍历子弹列表
-                                if (bullet.getEnemy_position().equals(enemy_position)) {
-                                    bullet.setEnemy_position(enemy.getPosition());  //更新子弹索敌位置
-                                }
-                            }
-                        }
-                        if (enemy.getPosition().equals(end_point)) {          //达到终点
-                            isRunning = false;
-                            if (gameOverListener != null) {
-                                gameOverListener.onGameOver();
-                            }
-                        }
-                    }
-                    if (bullets.size() != 0) {
-                        for (Bullet bullet : bullets) {
-                            if (bullet.update()) {
-                                bullets.remove(bullet);
-                                for (Enemy enemy : enemies) {
-                                    if (bullet.getEnemy_position().equals(enemy.getPosition())) {
-                                        enemy.setBlood(enemy.getBlood() - 25);
-                                        break;
-                                    }
-                                }
-                                break;
-                            }
-                            bullet.drawSelf(canvas);
-                        }
-                    }
-                    if (towers.size() != 0) {
-                        for (Tower tower : towers) {
-                            tower.drawSelf(canvas);
-                            for (Enemy enemy : enemies) {
-                                if (tower.IsCreateBullet(enemy.getPosition(), tower.getPosition())) { //炮塔测试与敌人的距离
-                                    if (game_time % 100 == 0) {           // 炮塔1秒创建子弹
-                                        bullets.add(new Bullet(bullet_bitmap, tower.getPosition(), enemy.getPosition()));
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    game_time += 1;
-                    surfaceHolder.unlockCanvasAndPost(canvas);
-                    Thread.sleep(10);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt(); // 重新设置中断状态
-                } finally {
-                    if (canvas != null) {
-                        canvas.save();
-                        canvas.restore();
+            if (TILE_SIZE <= 0 || start_point == null || end_point == null) return;
+            loadBitmaps();
+            while (isRunning && !gameOver) {
+                long started = SystemClock.uptimeMillis();
+                Canvas canvas = surfaceHolder.lockCanvas();
+                if (canvas != null) {
+                    try {
+                        Point touch;
+                        while ((touch = touches.poll()) != null) processTouch(touch.x, touch.y);
+                        updateAndDraw(canvas);
+                    } finally {
+                        surfaceHolder.unlockCanvasAndPost(canvas);
                     }
                 }
-
+                // 释放 Surface 后发出通知；永久停止此游戏。
+                if (gameOver && gameOverListener != null) gameOverListener.onGameOver();
+                try {
+                    Thread.sleep(Math.max(1, 10 - (SystemClock.uptimeMillis() - started)));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
         }
+    }
+
+    private void updateAndDraw(Canvas canvas) {
+        canvas.drawColor(Color.BLACK);
+        drawMap(canvas);
+        if (game_time % 400 == 0) {
+            Enemy enemy = new Enemy(enemyBitmap, new Point(start_point));
+            enemy.setBlood(enemy.getBlood() * (game_time / 400 + 1));
+            enemies.add(enemy);
+        }
+        if (onclicked_point != null) {
+            canvas.drawCircle(onclicked_point.x, onclicked_point.y, TILE_SIZE / 2f, selectionPaint);
+            drawPreview(canvas, leftBitmap, -1);
+            drawPreview(canvas, middleBitmap, 0);
+            drawPreview(canvas, rightBitmap, 1);
+        }
+        Iterator<Enemy> enemyIterator = enemies.iterator();
+        while (enemyIterator.hasNext()) {
+            Enemy enemy = enemyIterator.next();
+            if (enemy.getBlood() <= 0) {
+                enemyIterator.remove();
+                money += 10;
+                exp += 1.2 * (game_time / 400 + 1);
+                continue;
+            }
+            // 子弹会保留目标点，该点会随敌人移动。
+            drawEnemy(canvas, enemy.getPosition(), enemy);
+            if (enemy.getPosition().equals(end_point)) gameOver = true;
+        }
+        Iterator<Bullet> bulletIterator = bullets.iterator();
+        while (bulletIterator.hasNext()) {
+            Bullet bullet = bulletIterator.next();
+            Enemy target = bulletTargets.get(bullet);
+            if (target == null || target.getBlood() <= 0) {
+                bulletIterator.remove();
+                bulletTargets.remove(bullet);
+            } else if (bullet.update()) {
+                target.setBlood(target.getBlood() - 25);
+                bulletIterator.remove();
+                bulletTargets.remove(bullet);
+            } else {
+                bullet.drawSelf(canvas);
+            }
+        }
+        for (Tower tower : towers) {
+            tower.drawSelf(canvas);
+            // 仅在发射帧执行射程检查。
+            if (game_time % 100 != 0) continue;
+            for (Enemy enemy : enemies) {
+                if (enemy.getBlood() > 0 && tower.IsCreateBullet(enemy.getPosition(), tower.getPosition())) {
+                    Bullet bullet = new Bullet(bulletBitmap, new Point(tower.getPosition()), enemy.getPosition());
+                    bullets.add(bullet);
+                    bulletTargets.put(bullet, enemy);
+                }
+            }
+        }
+        game_time++;
+    }
+
+    private void drawPreview(Canvas canvas, Bitmap bitmap, int columnOffset) {
+        canvas.drawBitmap(bitmap, onclicked_point.x + columnOffset * TILE_SIZE - bitmap.getWidth() / 2f,
+                onclicked_point.y - TILE_SIZE - bitmap.getHeight() / 2f, null);
     }
 
     private void findStartAndEndPoint() {
         for (int y = 0; y < mapData.length; y++) {
             for (int x = 0; x < mapData[y].length; x++) {
                 if (mapData[y][x] == 0) {
-                    start_point = new Point((2 * x + 1) * (TILE_SIZE / 2), (2 * y + 1) * TILE_SIZE / 2);
+                    start_point = new Point(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2);
                 } else if (mapData[y][x] == 3) {
-                    end_point = new Point((2 * x + 1) * (TILE_SIZE / 2), (2 * y + 1) * TILE_SIZE / 2);
+                    end_point = new Point(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2);
                 }
             }
         }
@@ -248,7 +259,7 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
             // 清除画布
 //                canvas.drawColor(Color.WHITE);
             // 绘制地图
-            Paint paint = new Paint();
+            Paint paint = terrainPaint;
             for (int y = 0; y < mapData.length; y++) {
                 for (int x = 0; x < mapData[y].length; x++) {
                     switch (mapData[y][x]) {
@@ -271,14 +282,20 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
                             (x + 1) * TILE_SIZE, (y + 1) * TILE_SIZE, paint);
                 }
             }
-            Paint paint_text = new Paint();
-            paint_text.setColor(Color.BLACK);
-            paint_text.setTextSize(50);
-            canvas.drawText("游戏时间：" + (int) game_time / 100, TILE_SIZE / 2, TILE_SIZE / 2, paint_text);
-            canvas.drawText("剩余敌人：" + enemies.size(), TILE_SIZE / 2 + 3 * TILE_SIZE, TILE_SIZE / 2, paint_text);
-            canvas.drawText("获得金币：" + money, TILE_SIZE / 2 + 6 * TILE_SIZE, TILE_SIZE / 2, paint_text);
-            canvas.drawText("获得经验：" + (int) exp, TILE_SIZE / 2 + 9 * TILE_SIZE, TILE_SIZE / 2, paint_text);
+            drawHudValue(canvas, 0, game_time / 100);
+            drawHudValue(canvas, 1, enemies.size());
+            drawHudValue(canvas, 2, money);
+            drawHudValue(canvas, 3, (int) exp);
         }
+    }
+
+    private void drawHudValue(Canvas canvas, int index, int value) {
+        if (hudLabels[index] == null || hudValues[index] != value) {
+            hudValues[index] = value;
+            hudLabels[index] = getResources().getString(HUD_RESOURCES[index], value);
+        }
+        canvas.drawText(hudLabels[index], TILE_SIZE / 2f + index * 3 * TILE_SIZE,
+                TILE_SIZE / 2f, hudPaint);
     }
 
     private Point drawEnemy(Canvas canvas, Point cpoint, Enemy enemy) {
@@ -291,38 +308,38 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
             String direction = enemy.getDirection();
             switch (direction) {//根据方向判断是否可以移动
                 case "right":
-                    if (mapData[poy][pox + 1] >= 2 || x < TILE_SIZE / 2) break;
+                    if (isRoad(pox + 1, poy) || x < TILE_SIZE / 2) break;
                     else {
-                        if (mapData[poy + 1][pox] >= 2) direction = "down";
-                        else if (mapData[poy - 1][pox] >= 2) direction = "up";
+                        if (isRoad(pox, poy + 1)) direction = "down";
+                        else if (isRoad(pox, poy - 1)) direction = "up";
                     }
                     break;
                 case "left":
-                    if (mapData[poy][pox - 1] >= 2 || x > TILE_SIZE / 2) break;
+                    if (isRoad(pox - 1, poy) || x > TILE_SIZE / 2) break;
                     else {
-                        if (mapData[poy + 1][pox] >= 2) direction = "down";
-                        else if (mapData[poy - 1][pox] >= 2) direction = "up";
+                        if (isRoad(pox, poy + 1)) direction = "down";
+                        else if (isRoad(pox, poy - 1)) direction = "up";
                     }
                     break;
                 case "up":
-                    if (mapData[poy - 1][pox] >= 2 || y > TILE_SIZE / 2) break;
+                    if (isRoad(pox, poy - 1) || y > TILE_SIZE / 2) break;
                     else {
-                        if (mapData[poy][pox + 1] >= 2) direction = "right";
-                        else if (mapData[poy][pox - 1] >= 2) direction = "left";
+                        if (isRoad(pox + 1, poy)) direction = "right";
+                        else if (isRoad(pox - 1, poy)) direction = "left";
                     }
                     break;
                 case "down":
-                    if (mapData[poy + 1][pox] >= 2 || y < TILE_SIZE / 2) break;
+                    if (isRoad(pox, poy + 1) || y < TILE_SIZE / 2) break;
                     else {
-                        if (mapData[poy][pox + 1] >= 2) direction = "right";
-                        else if (mapData[poy][pox - 1] >= 2) direction = "left";
+                        if (isRoad(pox + 1, poy)) direction = "right";
+                        else if (isRoad(pox - 1, poy)) direction = "left";
                     }
                     break;
                 default:
-                    if (mapData[poy][pox + 1] >= 2) direction = "right";
-                    else if (mapData[poy][pox - 1] >= 2) direction = "left";
-                    else if (mapData[poy + 1][pox] >= 2) direction = "down";
-                    else if (mapData[poy - 1][pox] >= 2) direction = "up";
+                    if (isRoad(pox + 1, poy)) direction = "right";
+                    else if (isRoad(pox - 1, poy)) direction = "left";
+                    else if (isRoad(pox, poy + 1)) direction = "down";
+                    else if (isRoad(pox, poy - 1)) direction = "up";
                     break;
             }
             enemy.setDirection(direction);
@@ -332,8 +349,8 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
                         if (TILE_SIZE / 2 - x >= speed) cpoint.x += speed;
                         else if (TILE_SIZE / 2 - x < speed) cpoint.x += (TILE_SIZE / 2 - x);
                     } else {
-                        if (TILE_SIZE * 3 / 2 - x >= speed) cpoint.x += speed;
-                        else if (TILE_SIZE * 3 / 2 - x < speed) cpoint.x += (TILE_SIZE * 3 / 2 - x);
+                        if ((TILE_SIZE + TILE_SIZE / 2) - x >= speed) cpoint.x += speed;
+                        else if ((TILE_SIZE + TILE_SIZE / 2) - x < speed) cpoint.x += ((TILE_SIZE + TILE_SIZE / 2) - x);
                     }
                     break;
                 case "left":
@@ -350,8 +367,8 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
                         if (TILE_SIZE / 2 - y >= speed) cpoint.y += speed;
                         else if (TILE_SIZE / 2 - y < speed) cpoint.y += (TILE_SIZE / 2 - y);
                     } else {
-                        if (TILE_SIZE * 3 / 2 - y >= speed) cpoint.y += speed;
-                        else if (TILE_SIZE * 3 / 2 - y < speed) cpoint.y += (TILE_SIZE * 3 / 2 - y);
+                        if ((TILE_SIZE + TILE_SIZE / 2) - y >= speed) cpoint.y += speed;
+                        else if ((TILE_SIZE + TILE_SIZE / 2) - y < speed) cpoint.y += ((TILE_SIZE + TILE_SIZE / 2) - y);
                     }
                     break;
                 case "up":
@@ -366,9 +383,7 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
             }
             enemy.setPosition(cpoint);
             //绘制血量
-            Paint paint_text = new Paint();
-            paint_text.setColor(Color.BLACK);
-            paint_text.setTextSize(40);
+            Paint paint_text = bloodPaint;
             canvas.drawText(enemy.getBlood() + "", enemy.getPosition().x - TILE_SIZE / 2,
                     enemy.getPosition().y - TILE_SIZE / 2, paint_text);
             enemy.drawSelf(canvas);
@@ -385,11 +400,11 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
         float scale;
         if (originalWidth >= originalHeight) {  // 计算宽高比以保持原图比例
             scale = (float) TILE_SIZE / originalWidth;
-            int targetHeight = Math.round(originalHeight * scale);
+            int targetHeight = Math.max(1, Math.round(originalHeight * scale));
             bitmap = Bitmap.createScaledBitmap(bitmap, TILE_SIZE, targetHeight, true);
         } else {
             scale = (float) TILE_SIZE / originalHeight;
-            int targetWidth = Math.round(originalWidth * scale);
+            int targetWidth = Math.max(1, Math.round(originalWidth * scale));
             bitmap = Bitmap.createScaledBitmap(bitmap, targetWidth, TILE_SIZE, true);
         }
         return bitmap;
@@ -405,45 +420,36 @@ public class GameUI extends SurfaceView implements SurfaceHolder.Callback {
         this.gameOverListener = listener;
     }
 
+    /** Coordinates are local to the actual SurfaceView, not the Activity window. */
     public void handleTouch(MotionEvent event) {
-        // 假设surfaceViewSurfaceView实例
-        int x = (int) event.getX() - surfaceView.getLeft();
-        int y = (int) event.getY() - surfaceView.getTop() - TILE_SIZE / 2;
-        if (x < 0 || y < 0) {
-
-            return;
-        }
-
-        int pox = x / TILE_SIZE;             //(pox,poy)即点击地块坐标
-        int poy = y / TILE_SIZE;
-        Point on_point = new Point(x, y);       //具体点击位置
-        Point ce_point = new Point(pox * TILE_SIZE + TILE_SIZE / 2, poy * TILE_SIZE + TILE_SIZE / 2);
-        switch (event.getAction()) {
-            case MotionEvent.ACTION_DOWN:
-                if (onclicked_point == null) {          //判断是否已经点过一次,未被点击
-                    if (mapData[poy][pox] == 1) {
-                        onclicked_point = ce_point;
-                    }
-                } else if (on_point.x < onclicked_point.x - 3 * TILE_SIZE / 2 ||
-                        on_point.x > onclicked_point.x + 3 * TILE_SIZE / 2 ||
-                        on_point.y < onclicked_point.y - 3 * TILE_SIZE / 2 ||
-                        on_point.y > onclicked_point.y - TILE_SIZE / 2) {    //无效点击
-                    onclicked_point = null;
-                } else {
-                    if (ce_point.x == onclicked_point.x - TILE_SIZE && ce_point.y == onclicked_point.y - TILE_SIZE) {   //left炮塔
-                        paota = "left";
-                    }
-                    if (ce_point.x == onclicked_point.x + TILE_SIZE && ce_point.y == onclicked_point.y - TILE_SIZE) {   //right炮塔
-                        paota = "right";
-                    }
-                    if (ce_point.x == onclicked_point.x && ce_point.y == onclicked_point.y - TILE_SIZE) {   //middle炮塔
-                        paota = "middle";
-                    }
-                }
-                break;
-            default:
-                break;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && isRunning && !gameOver) {
+            touches.offer(new Point((int) event.getX(), (int) event.getY()));
         }
     }
-}
 
+    private boolean isRoad(int column, int row) {
+        return row >= 0 && row < mapData.length && column >= 0
+                && column < mapData[row].length && mapData[row][column] >= 2;
+    }
+
+    private void processTouch(int x, int y) {
+        int cell = GameGrid.cellAt(x, y, TILE_SIZE, mapData[0].length, mapData.length);
+        if (cell < 0) return;
+        int column = cell % mapData[0].length;
+        int row = cell / mapData[0].length;
+        int centerX = column * TILE_SIZE + TILE_SIZE / 2;
+        int centerY = row * TILE_SIZE + TILE_SIZE / 2;
+        if (onclicked_point == null) {
+            if (mapData[row][column] == 1) onclicked_point = new Point(centerX, centerY);
+            return;
+        }
+        if (centerY == onclicked_point.y - TILE_SIZE) {
+            Bitmap bitmap = null;
+            if (centerX == onclicked_point.x - TILE_SIZE) bitmap = leftBitmap;
+            else if (centerX == onclicked_point.x) bitmap = middleBitmap;
+            else if (centerX == onclicked_point.x + TILE_SIZE) bitmap = rightBitmap;
+            if (bitmap != null) towers.add(new Tower(bitmap, new Point(onclicked_point)));
+        }
+        onclicked_point = null;
+    }
+}

@@ -136,7 +136,7 @@ MyGame/
 | [LeftPersion.java](app/src/main/java/cn/gcc/mygame/fragment/LeftPersion.java) | 大厅与资料页共用的头像、昵称 Fragment |
 | [SpinnerAdapter.java](app/src/main/java/cn/gcc/mygame/adapter/SpinnerAdapter.java) | 性别下拉框适配器 |
 | [MySQLiteHelper.java](app/src/main/java/cn/gcc/mygame/SQlite/MySQLiteHelper.java) | 创建数据库和示例用户，提供按账号查询的方法 |
-| [GameRunning.java](app/src/main/java/cn/gcc/mygame/games/GameRunning.java) | 承载游戏 SurfaceView，转发触摸、控制运行标志、处理结束弹窗与结算 |
+| [GameRunning.java](app/src/main/java/cn/gcc/mygame/games/GameRunning.java) | 承载游戏 SurfaceView，控制绘制线程、处理结束弹窗与结算 |
 | [GameUI.java](app/src/main/java/cn/gcc/mygame/games/GameUI.java) | 游戏主循环、地图、敌人移动、建塔、攻击判定、收益统计和绘制 |
 | [Sprite.java](app/src/main/java/cn/gcc/mygame/games/domain/Sprite.java) | 精灵基类，保存位图和中心坐标，绘制自身 |
 | [Enemy.java](app/src/main/java/cn/gcc/mygame/games/domain/Enemy.java) | 敌人血量、速度、移动方向 |
@@ -147,7 +147,7 @@ MyGame/
 
 ## 游戏逻辑
 
-`GameUI` 虽继承 `SurfaceView`，实际持有并绘制的是 `activity_game_running.xml` 中传入的 SurfaceView。Surface 创建时启动 `RenderThread`，每轮处理绘制、生成敌人、移动、命中与发射子弹，然后休眠 10 ms。
+`GameUI` 虽继承 `SurfaceView`，实际持有并绘制的是 `activity_game_running.xml` 中传入的 SurfaceView。Surface 创建时启动 `RenderThread`，每轮处理输入、绘制、生成敌人、移动、命中与发射子弹，扣除本轮耗时后按 10 ms 目标间隔休眠（至少 1 ms）。暂停与 Surface 销毁时等待绘制线程退出，恢复时重新启动，保留本局状态。
 
 计时使用循环次数 `game_time`，并非真实时间差；下面的间隔都以循环次数为准，实际速度受设备绘制耗时影响。
 
@@ -191,7 +191,7 @@ bash gradlew :app:testDebugUnitTest
 bash gradlew :app:connectedDebugAndroidTest
 ```
 
-当前自动化测试包含两个模板用例（`2 + 2 = 4`、应用包名检查）和 Spine 资源解析测试，尚未覆盖登录注册、数据库操作、游戏规则或生命周期。
+当前自动化测试包含两个模板用例（`2 + 2 = 4`、应用包名检查）、Spine 资源解析测试和游戏坐标边界测试，尚未覆盖登录注册、数据库操作、游戏规则或生命周期。
 
 2026-09-07 已在 JDK 11 下完成 `:app:assembleDebug` 构建验证。构建成功仅代表编译与打包通过，不代表已完成设备上的功能回归。
 
@@ -203,8 +203,8 @@ bash gradlew :app:connectedDebugAndroidTest
 
 - 点赞图标的点击回调为空；三种炮塔尚未区分伤害、价格等属性，也没有建塔扣费与格子占用校验。
 - 登录任务在后台关闭 Cursor 后，失败分支仍访问 Cursor，异常路径还可能访问空 Cursor，需要调整结果传递和资源管理。
-- 游戏暂停时停止循环，恢复时仅设置运行标志；线程重启、线程间状态同步和 Surface 销毁等待仍需完善。
-- 触摸坐标缺少完整的上界检查以及格子大小为零时的保护，边缘点击和初始化期间的输入需重点检查。
 - 经验结算公式与资料页的等级显示约定需统一；系统返回键没有接入页面返回按钮的结算逻辑。
 - 账号密码使用明文存储，存在硬编码示例账号；`account` 没有数据库唯一约束，`onUpgrade()` 尚未实现迁移逻辑。
 - 固定游戏画布尺寸和像素射程需要进一步适配不同屏幕。
+
+游戏触摸坐标通过 `GameGrid.cellAt()` 校验，`GameGridTest` 覆盖未初始化、四侧越界、首尾格子与格子分界。输入进入有界队列，由绘制线程统一处理。
